@@ -1,6 +1,6 @@
 {
-  "name": "POS Bán Hàng",
-  "short_name": "POS",
+  "name": "Event Cart POS",
+  "short_name": "Event Cart",
   "start_url": ".",
   "scope": ".",
   "display": "standalone",

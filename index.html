@@ -8,7 +8,7 @@
   <link rel="icon" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
   <script src="config.js"></script>
-  <title>POS Bán Hàng</title>
+  <title>Event Cart POS</title>
   <!-- Nhập font Inter chuẩn, hỗ trợ tiếng Việt sắc nét không lỗi font -->
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
@@ -193,6 +193,21 @@
     .modal-body .nav-pills .nav-link { font-weight: 600; }
     .pad-input button { min-width: 46px; }
     .pad-input input { min-width: 0; width: 100%; }
+    /* đường kẻ đỏ giữa khung quét (như project mẫu) */
+    .cam-guide { inset: 28% 8% !important; border: 3px solid rgba(255,255,255,.9); }
+    .cam-guide::after { content: ''; position: absolute; left: 6%; right: 6%; top: 50%; height: 2px; background: rgba(229,57,53,.9); }
+    .big-pills { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .big-pills .nav-item { display: block; }
+    .big-pills .nav-link { width: 100%; padding: 16px 10px; font-size: 1.02rem; font-weight: 700; border: 2px solid #c7d2fe; background: #fff; color: #3730a3; border-radius: 14px; }
+    .big-pills .nav-link.active { background: var(--primary-color); border-color: var(--primary-color); color: #fff; }
+    @media (max-width: 575.98px) { .big-pills .nav-link { font-size: .92rem; padding: 14px 6px; } }
+    .qty-input { width: 100%; height: 64px; text-align: center; font-size: 2rem; font-weight: 800; border: 2px solid #94a3b8; border-radius: 14px; outline: none; }
+    .qty-input:focus { border-color: var(--primary-color); }
+    .qty-err { color: #dc2626; font-size: .85rem; min-height: 20px; text-align: center; margin-top: 4px; }
+    .qty-hint { text-align: center; color: #475569; font-size: .85rem; margin-bottom: 8px; }
+    .qty-sign { display: flex; gap: 8px; margin-bottom: 10px; }
+    .qty-sign button { flex: 1; border: 2px solid #cbd5e1; background: #fff; border-radius: 12px; padding: 10px; font-weight: 700; }
+    .qty-sign button.on { background: #fef3c7; border-color: #f59e0b; color: #92400e; }
   </style>
 </head>
 <body class="app-body">
@@ -214,7 +229,7 @@
   </div>
 
 <header class="app-header no-print">
-    <div class="app-brand"><i class="fa-solid fa-cash-register"></i><div><b>POS Bán Hàng</b><small>Sales &amp; Stock Management</small></div></div>
+    <div class="app-brand"><i class="fa-solid fa-cash-register"></i><div><b>Event Cart POS</b><small>Sales &amp; Stock Management</small></div></div>
     <div class="app-chips">
       <span class="chip" title="Outlet"><i class="fa-solid fa-store"></i><span id="currentOutletLabel">Chưa chọn</span></span>
       <span class="chip" title="Người dùng"><i class="fa-solid fa-user"></i><span id="currentUserLabel">Chưa chọn</span></span>
@@ -227,9 +242,9 @@
     <!-- Thanh tab dạng icon: dưới đáy màn hình trên điện thoại, nằm ngang trên tablet/máy tính -->
     <div class="app-nav no-print" id="posTabs" role="tablist">
       <div class="app-item"><button class="app-tab active" id="tab1-tab" data-bs-toggle="tab" data-bs-target="#tab1" type="button" role="tab"><i class="fa-solid fa-cart-shopping"></i><span>Bán hàng</span></button></div>
-      <div class="app-item"><button class="app-tab" id="tabCount-tab" data-bs-toggle="tab" data-bs-target="#tabCount" type="button" role="tab" onclick="openCountTab()"><i class="fa-solid fa-clipboard-check"></i><span>Kiểm kê</span></button></div>
       <div class="app-item"><button class="app-tab" id="tabHistory-tab" data-bs-toggle="tab" data-bs-target="#tabHistory" type="button" role="tab" onclick="loadHistoryData()"><i class="fa-solid fa-clock-rotate-left"></i><span>Lịch sử</span></button></div>
       <div class="app-item"><button class="app-tab" id="tabReport-tab" data-bs-toggle="tab" data-bs-target="#tabReport" type="button" role="tab" onclick="loadReportData()"><i class="fa-solid fa-chart-line"></i><span>Báo cáo</span></button></div>
+      <div class="app-item"><button class="app-tab" id="tabCount-tab" data-bs-toggle="tab" data-bs-target="#tabCount" type="button" role="tab" onclick="openCountTab()"><i class="fa-solid fa-clipboard-check"></i><span>Kiểm kê</span></button></div>
       <div class="app-item" id="navDashboard" style="display:none;"><button class="app-tab" id="tabDashboard-tab" data-bs-toggle="tab" data-bs-target="#tabDashboard" type="button" role="tab" onclick="loadDashboard()"><i class="fa-solid fa-chart-pie"></i><span>Tổng quan</span></button></div>
       <div class="app-item" id="navStock" style="display:none;"><button class="app-tab" id="tabStock-tab" data-bs-toggle="tab" data-bs-target="#tabStock" type="button" role="tab" onclick="openStockTab()"><i class="fa-solid fa-warehouse"></i><span>Kho</span></button></div>
       <div class="app-item"><button class="app-tab" id="tab2-tab" data-bs-toggle="tab" data-bs-target="#tab2" type="button" role="tab"><i class="fa-solid fa-users-gear"></i><span>Hệ thống</span></button></div>
@@ -404,11 +419,11 @@
             <div id="kkLines" class="ll-box"></div>
             <div class="ll-foot">
               <div id="kkTotals" class="small">Đã đếm 0 mã</div>
-              <div class="d-flex gap-2"><button type="button" class="btn btn-outline-danger" onclick="kkClear()"><i class="fa-solid fa-rotate-left me-1"></i>Làm lại</button><button type="button" id="kkSend" class="btn btn-success btn-lg fw-bold px-4" onclick="kkSend()" disabled><i class="fa-solid fa-paper-plane me-2"></i>Gửi kiểm kê</button></div>
+              <div class="d-flex gap-2"><button type="button" class="btn btn-outline-danger" onclick="kkClear()"><i class="fa-solid fa-rotate-left me-1"></i>Làm lại</button><button type="button" id="kkSend" class="btn btn-success btn-lg fw-bold px-4" onclick="kkSend()" disabled><i class="fa-solid fa-paper-plane me-2"></i>Hoàn tất kiểm kê</button></div>
             </div>
           </div>
           <div id="kkResult" class="d-none">
-            <div class="alert alert-success d-flex justify-content-between align-items-center flex-wrap gap-2 py-2"><span><i class="fa-solid fa-circle-check me-2"></i>Đã gửi kết quả kiểm kê.</span><button type="button" class="btn btn-primary btn-sm" onclick="kkNewSession()"><i class="fa-solid fa-plus me-1"></i>Kiểm kê mới</button></div>
+            <div class="alert alert-success d-flex justify-content-between align-items-center flex-wrap gap-2 py-2"><span><i class="fa-solid fa-circle-check me-2"></i>Đã hoàn tất kiểm kê.</span><button type="button" class="btn btn-primary btn-sm" onclick="kkNewSession()"><i class="fa-solid fa-plus me-1"></i>Kiểm kê mới</button></div>
             <div id="kkResultBody"></div>
           </div>
         </div>
@@ -529,8 +544,8 @@
         <div class="card p-4 mb-4">
           <div class="d-flex flex-wrap align-items-end gap-3 mb-3">
             <div>
-              <h4 class="fw-bold text-dark mb-0"><i class="fa-solid fa-warehouse text-primary me-2"></i>Nhập – Xuất – Tồn</h4>
-              <div class="text-muted small"><b>Tồn cuối = Tồn đầu + Nhập − Xuất bán − Xuất FOC + Điều chỉnh + Chênh lệch counting.</b> Xuất kho lấy từ các đơn đang hiệu lực. Muốn thay đổi tồn, dùng 3 nút ở phần “Thao tác kho” bên dưới.</div>
+              <h4 class="fw-bold text-dark mb-0"><i class="fa-solid fa-warehouse text-primary me-2"></i>Báo cáo Nhập - Xuất - Tồn</h4>
+              <div class="text-muted small"><b>Tồn cuối = Tồn đầu + Nhập − Xuất bán − Xuất FOC + Điều chỉnh + Chênh lệch counting.</b> Xuất kho lấy từ các đơn đang hiệu lực. Muốn thay đổi tồn, dùng 3 nút ở phần “Quản trị tồn kho” bên dưới.</div>
             </div>
             <div class="ms-auto d-flex flex-wrap gap-2 align-items-end">
               <div><label class="form-label small mb-0">Outlet</label><select id="stkOutlet" class="form-select form-select-sm" onchange="loadStockReport()"><option value="">Tất cả outlet</option></select></div>
@@ -557,7 +572,7 @@
         </div>
 
         <div class="card p-4 mb-4">
-          <h5 class="fw-bold text-dark mb-3"><i class="fa-solid fa-screwdriver-wrench text-primary me-2"></i>Thao tác kho</h5>
+          <h5 class="fw-bold text-dark mb-3"><i class="fa-solid fa-screwdriver-wrench text-primary me-2"></i>Quản trị tồn kho</h5>
           <div class="stk-actions">
             <button type="button" class="stk-act r" onclick="openStockAction('receipt')"><i class="fa-solid fa-truck-ramp-box"></i><span><b>Nhập hàng</b><small>Quét mã + nhập số lượng, hoặc import file. Cộng vào tồn tại thời điểm nhập.</small></span></button>
             <button type="button" class="stk-act c" onclick="openStockAction('count')"><i class="fa-solid fa-clipboard-list"></i><span><b>Chạy counting</b><small>Import file tồn thực tế theo outlet tại ngày bạn chọn, thay thế số hệ thống.</small></span></button>
@@ -622,6 +637,19 @@
 
       <!-- TAB 4: SYSTEM -->
       <div class="tab-pane fade" id="tab2" role="tabpanel">
+        <div class="card p-4 mb-3">
+          <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+            <div>
+              <h5 class="fw-bold mb-1"><i class="fa-solid fa-mobile-screen-button text-primary me-2"></i>Cài ứng dụng vào màn hình chính</h5>
+              <div class="text-muted small">Mở Event Cart POS như một ứng dụng riêng, toàn màn hình, không cần gõ đường link.</div>
+            </div>
+            <div>
+              <button type="button" id="installBtn" class="btn btn-primary" onclick="installApp()"><i class="fa-solid fa-download me-2"></i>Cài vào màn hình chính</button>
+              <span id="installDone" class="badge bg-success d-none fs-6"><i class="fa-solid fa-circle-check me-1"></i>Đã cài đặt</span>
+            </div>
+          </div>
+          <div id="installSteps" class="help-box mt-3 d-none"></div>
+        </div>
         <div class="card p-4">
           <div class="row g-4">
             <div class="col-md-5 border-end">
@@ -829,6 +857,7 @@
       document.addEventListener('visibilitychange', function() { if (document.hidden) stopAllCams(); });
       window.addEventListener('pagehide', stopAllCams);
       initSaleUi();
+      refreshInstallCard();
       loadAppDataInit();
     };
 
@@ -1003,30 +1032,40 @@
       return ((globalData && globalData.products) || []).find(p => String(p.code).trim().toLowerCase() === k) || null;
     }
 
+    // Hộp nhập số lượng sau khi quét: LUÔN để trống, người dùng tự gõ (bàn phím số). Điều chỉnh có nút Cộng/Trừ.
     function askQty(p, o) {
       o = o || {};
       return new Promise(function(resolve) {
         const ov = document.createElement('div');
         ov.className = 'qty-overlay no-print';
-        ov.innerHTML = '<div class="qty-card"><div class="qty-name">' + esc(p.name || p.code) + '</div><div class="qty-code">' + esc(p.code) + (o.hint ? ' · ' + esc(o.hint) : '') + '</div>' +
-          '<div class="qty-ctl"><button type="button" data-d="-1">−</button><input type="number" inputmode="numeric" step="1" value="' + (o.def == null ? 1 : o.def) + '"><button type="button" data-d="1">+</button></div>' +
-          '<div class="qty-btns"><button type="button" class="btn-light" data-x="0" style="background:#e2e8f0">Bỏ qua</button><button type="button" data-x="1" style="background:#16a34a;color:#fff">Thêm</button></div></div>';
+        ov.innerHTML = '<div class="qty-card"><div class="qty-name">' + esc(p.name || p.code) + '</div><div class="qty-code">' + esc(p.code) + '</div>' +
+          (o.hint ? '<div class="qty-hint">' + esc(o.hint) + '</div>' : '') +
+          (o.allowNeg ? '<div class="qty-sign"><button type="button" data-s="1" class="on">Cộng (+)</button><button type="button" data-s="-1">Trừ (−)</button></div>' : '') +
+          '<input class="qty-input" type="text" inputmode="numeric" pattern="[0-9]*" enterkeyhint="done" autocomplete="off" autocorrect="off" placeholder="Nhập số lượng" value="">' +
+          '<div class="qty-err"></div>' +
+          '<div class="qty-btns"><button type="button" data-x="0" style="background:#e2e8f0">Bỏ qua</button><button type="button" data-x="1" style="background:#16a34a;color:#fff">Xác nhận</button></div></div>';
         document.body.appendChild(ov);
-        const inp = ov.querySelector('input');
+        const inp = ov.querySelector('.qty-input'), err = ov.querySelector('.qty-err');
+        let sign = 1;
+        const min = o.min == null ? 0 : o.min;
         const done = v => { ov.remove(); resolve(v); };
         const commit = () => {
-          const q = parseInt(inp.value);
-          if (!isFinite(q) || (!o.allowNeg && q < (o.min == null ? 0 : o.min)) || (o.allowNeg && q === 0)) { inp.focus(); inp.select(); return; }
+          const t = inp.value.trim();
+          if (!/^\d+$/.test(t)) { err.textContent = 'Hãy nhập số lượng (số nguyên).'; inp.focus(); return; }
+          const q = sign * parseInt(t, 10);
+          if (o.allowNeg ? q === 0 : q < min) { err.textContent = o.allowNeg ? 'Số lượng phải khác 0.' : 'Số lượng tối thiểu là ' + min + '.'; inp.focus(); return; }
           done(q);
         };
         ov.addEventListener('click', e => {
-          const d = e.target.closest('[data-d]'), x = e.target.closest('[data-x]');
-          if (d) { inp.value = (parseInt(inp.value) || 0) + Number(d.dataset.d); }
+          const sg = e.target.closest('[data-s]'), x = e.target.closest('[data-x]');
+          if (sg) { sign = Number(sg.dataset.s); ov.querySelectorAll('[data-s]').forEach(b => b.classList.toggle('on', b === sg)); inp.focus(); }
           else if (x) { x.dataset.x === '1' ? commit() : done(null); }
           else if (e.target === ov) done(null);
         });
         inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); commit(); } if (e.key === 'Escape') done(null); });
-        setTimeout(() => { inp.focus(); inp.select(); }, 30);
+        inp.addEventListener('input', () => { inp.value = inp.value.replace(/[^0-9]/g, ''); err.textContent = ''; });
+        // Trình duyệt điện thoại chỉ tự bật bàn phím khi có chạm của người dùng; nếu không bật, chạm vào ô để nhập.
+        [30, 150, 400].forEach(ms => setTimeout(() => { if (document.body.contains(ov) && document.activeElement !== inp) { try { inp.focus(); } catch (e) {} } }, ms));
       });
     }
 
@@ -1052,22 +1091,28 @@
       const say = (t, k) => { msgEl.className = 'pad-msg ' + (k || ''); msgEl.textContent = t || ''; };
       pad.say = say;
 
+      // Chống đọc trùng: camera đọc một mã nhiều lần/giây khi mã còn trong khung. Chỉ tính là LẦN QUÉT MỚI khi
+      // (a) là mã khác, hoặc (b) cùng mã nhưng camera đã không thấy mã đó trong hơn 0,7 giây (đã đưa ra khỏi khung / đổi sang món kế tiếp).
       pad.submit = async function(raw, src) {
         const code = String(raw == null ? '' : raw).trim();
         if (!code || pad.locked) return;
         const now = Date.now();
-        if (src === 'cam') { if (code === pad.last && now - pad.lastT < 2200) { pad.lastT = now; return; } }
+        if (src === 'cam') {
+          const gap = now - pad.lastT; pad.lastT = now;
+          if (code === pad.last && gap < 700) return;
+        }
         pad.last = code; pad.lastT = now;
         const p = findProduct(code);
         if (!p) { beep('err'); say('Không tìm thấy mã "' + code + '" trong sheet Product', 'err'); return; }
-        let qty = 1;
+        let qty = 1, asked = false;
         if (mode() === 'ask') {
           pad.locked = true;
-          qty = await askQty(p, { allowNeg: cfg.allowNeg, min: cfg.min });
-          pad.locked = false; pad.lastT = Date.now();
+          qty = await askQty(p, { allowNeg: cfg.allowNeg, min: cfg.min, hint: cfg.askHint });
+          pad.locked = false; pad.lastT = Date.now(); pad.last = code;
           if (qty == null) { say('Đã bỏ qua ' + p.code, 'warn'); return; }
+          asked = true;
         }
-        const r = cfg.handler(p, qty) || { ok: true, msg: p.name };
+        const r = cfg.handler(p, qty, asked) || { ok: true, msg: p.name };
         beep(r.ok ? 'ok' : 'err');
         say(r.msg, r.ok ? 'ok' : 'err');
       };
@@ -1129,6 +1174,14 @@
         L.render();
         return { ok: true, msg: '✔ ' + (p.name || p.code) + ' · số lượng: ' + fmtInt(ln.qty) };
       };
+      L.setQty = function(p, q) {
+        q = parseInt(q) || 0;
+        let ln = L.lines.find(x => String(x.code).toLowerCase() === String(p.code).toLowerCase());
+        if (ln) { ln.qty = q; L.lines.splice(L.lines.indexOf(ln), 1); L.lines.unshift(ln); }
+        else { ln = { code: p.code, name: p.name || '', qty: q }; L.lines.unshift(ln); }
+        L.render();
+        return { ok: true, msg: '✔ ' + (p.name || p.code) + ' · số lượng: ' + fmtInt(q) };
+      };
       L.render = function() {
         root.innerHTML = L.lines.length ? L.lines.map(function(ln, i) {
           return '<div class="ll-row' + (ln.qty < 0 ? ' ll-neg' : '') + '"><div class="ll-info"><div class="ll-name">' + esc(ln.name || '(không tên)') + '</div><div class="ll-code">' + esc(ln.code) + '</div></div>' +
@@ -1179,6 +1232,33 @@
     function goTab(paneId) {
       const t = document.querySelector('#posTabs [data-bs-target="#' + paneId + '"]');
       if (t) bootstrap.Tab.getOrCreateInstance(t).show();
+    }
+
+    // =====================================================================
+    //  CÀI ỨNG DỤNG VÀO MÀN HÌNH CHÍNH (PWA) – như project mẫu
+    // =====================================================================
+    let deferredInstall = null;
+    window.addEventListener('beforeinstallprompt', function(e) { e.preventDefault(); deferredInstall = e; });
+    window.addEventListener('appinstalled', function() { deferredInstall = null; refreshInstallCard(); });
+    function isStandalone() { return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true; }
+    function refreshInstallCard() {
+      const done = isStandalone();
+      if ($('installBtn')) $('installBtn').classList.toggle('d-none', done);
+      if ($('installDone')) $('installDone').classList.toggle('d-none', !done);
+      if ($('installSteps')) $('installSteps').classList.add('d-none');
+    }
+    function installApp() {
+      if (deferredInstall) {
+        deferredInstall.prompt();
+        deferredInstall.userChoice.then(function(c) { if (c.outcome === 'accepted') { alert('Đã thêm Event Cart POS vào màn hình chính.'); } deferredInstall = null; });
+        return;
+      }
+      const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+      $('installSteps').innerHTML = '<ol class="mb-2 ps-3">' + (ios
+        ? '<li>Mở trang này bằng <b>Safari</b>.</li><li>Bấm nút <b>Chia sẻ</b> (ô vuông có mũi tên lên) ở thanh dưới.</li><li>Chọn <b>Thêm vào MH chính</b> → <b>Thêm</b>.</li>'
+        : '<li>Mở trang này bằng <b>Chrome</b>.</li><li>Bấm nút <b>⋮</b> ở góc trên bên phải.</li><li>Chọn <b>Thêm vào màn hình chính</b> (hoặc <b>Cài đặt ứng dụng</b>) → <b>Thêm</b>.</li>') +
+        '</ol><div class="text-muted small">Sau khi cài, bấm biểu tượng <b>Event Cart</b> trên màn hình để mở toàn màn hình, không cần gõ đường link.</div>';
+      $('installSteps').classList.remove('d-none');
     }
 
     function showLogin(msg) {
@@ -1693,7 +1773,7 @@
     function openScannerModal() {
       const el = $('scannerModal');
       if (!deskPad) {
-        deskPad = mountPad($('deskPad'), { handler: deskScanAdd });
+        deskPad = mountPad($('deskPad'), { handler: deskScanAdd, hideModes: true });
       }
       deskPad.say('');
       bootstrap.Modal.getOrCreateInstance(el).show();
@@ -1716,7 +1796,7 @@
 
     function initSaleUi() {
       initSaleMode();
-      mxPad = mountPad($('mxPad'), { handler: mxAdd });
+      mxPad = mountPad($('mxPad'), { handler: mxAdd, hideModes: true });
       mxRender();
     }
 
@@ -2523,7 +2603,7 @@
       const head = (id, icon, title) => '<div class="modal fade no-print" id="' + id + '" tabindex="-1"><div class="modal-dialog modal-lg modal-dialog-scrollable"><div class="modal-content">' +
         '<div class="modal-header bg-light"><h5 class="modal-title fw-bold"><i class="fa-solid ' + icon + ' me-2 text-primary"></i>' + title + '</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div><div class="modal-body">';
       const foot = '</div></div></div></div>';
-      const pills = (id, a, b) => '<ul class="nav nav-pills mb-3 gap-1"><li class="nav-item"><button class="nav-link active" data-bs-toggle="pill" data-bs-target="#' + id + 'A" type="button">' + a + '</button></li>' +
+      const pills = (id, a, b) => '<ul class="nav nav-pills big-pills mb-3"><li class="nav-item"><button class="nav-link active" data-bs-toggle="pill" data-bs-target="#' + id + 'A" type="button">' + a + '</button></li>' +
         '<li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#' + id + 'B" type="button">' + b + '</button></li></ul>';
       const quickBlock = (pre, neg) =>
         '<div class="row g-2 mb-2"><div class="col-sm-5"><label class="form-label small fw-semibold mb-1">Outlet</label><select id="' + pre + 'Outlet" class="form-select form-select-sm"></select></div>' +
@@ -2533,8 +2613,8 @@
         '<div id="' + pre + 'Pad"></div><div id="' + pre + 'Lines" class="ll-box"></div>' +
         '<div class="ll-foot"><div id="' + pre + 'Tot" class="small"></div><button id="' + pre + 'Go" class="btn ' + (neg ? 'btn-warning' : 'btn-success') + ' btn-lg fw-bold px-4" disabled>' + (neg ? '<i class="fa-solid fa-scale-balanced me-2"></i>ĐIỀU CHỈNH' : '<i class="fa-solid fa-boxes-packing me-2"></i>NHẬP HÀNG') + '</button></div>';
       $('stkModals').innerHTML =
-        head('mdlReceipt', 'fa-truck-ramp-box', 'Nhập hàng') + pills('mr', '<i class="fa-solid fa-barcode me-1"></i>Nhập nhanh (quét mã)', '<i class="fa-solid fa-file-excel me-1"></i>Nhập bằng file') +
-        '<div class="tab-content"><div class="tab-pane fade show active" id="mrA">' + '<div class="help-box mb-2">Quét hoặc gõ mã hàng, nhập số lượng, rồi bấm <b>NHẬP HÀNG</b>: số lượng được <b>cộng vào tồn tại thời điểm bấm</b>.</div>' + quickBlock('qr', false) + '</div>' +
+        head('mdlReceipt', 'fa-truck-ramp-box', 'Nhập hàng') + pills('mr', '<i class="fa-solid fa-barcode me-2"></i>Nhập hàng nhanh theo mã', '<i class="fa-solid fa-file-excel me-2"></i>Nhập hàng theo lô') +
+        '<div class="tab-content"><div class="tab-pane fade show active" id="mrA">' + '<div class="help-box mb-2">Quét (hoặc gõ) mã hàng → <b>tự nhập số lượng</b> → lặp lại cho các mã khác → bấm <b>NHẬP HÀNG</b>: số lượng được <b>cộng vào tồn tại thời điểm bấm</b>.</div>' + quickBlock('qr', false) + '</div>' +
         '<div class="tab-pane fade" id="mrB">' + fileImpHtml('rf', { timeLabel: 'Thời điểm nhập hàng', btn: 'Nhập hàng từ file', zero: false,
           help: 'File có đủ 3 cột <b>Outlet, Product code, Quantity</b> (mỗi dòng ghi outlet riêng; số lượng ≥ 1). Số lượng được <b>cộng thêm</b> vào tồn của outlet tại thời điểm chọn. File có lỗi thì không ghi gì.' }) + '</div></div>' + foot +
         head('mdlCount', 'fa-clipboard-list', 'Chạy counting – cập nhật tồn thực tế') +
@@ -2551,10 +2631,10 @@
         QL[pre] = LineList($(pre + 'Lines'), { min: o.min, allowNeg: o.allowNeg, onChange: function(L) {
           const t = L.totals(); $(pre + 'Tot').innerHTML = '<b>' + fmtInt(t.skus) + '</b> mã · tổng <b>' + (o.allowNeg && t.qty > 0 ? '+' : '') + fmtInt(t.qty) + '</b>'; $(pre + 'Go').disabled = !L.lines.length;
         }});
-        mountPad($(pre + 'Pad'), { handler: (p, q) => QL[pre].add(p, q), allowNeg: o.allowNeg, min: o.min });
+        mountPad($(pre + 'Pad'), { handler: (p, q) => QL[pre].add(p, q), allowNeg: o.allowNeg, min: o.min, ask: !!o.askOnly, hideModes: !!o.askOnly, askHint: o.askOnly ? 'Nhập số lượng nhập kho' : '' });
         $(pre + 'Go').onclick = go;
       };
-      mkQuick('qr', { min: 1 }, quickReceipt);
+      mkQuick('qr', { min: 1, askOnly: true }, quickReceipt);
       mkQuick('ad', { min: -1000000, allowNeg: true }, quickAdjust);
       $('adPick').onchange = $('adNow').onchange = function() { $('adTime').disabled = !$('adPick').checked; if ($('adPick').checked && !$('adTime').value) $('adTime').value = stkNowLocal(); };
       ['mdlReceipt', 'mdlCount', 'mdlAdjust'].forEach(id => $(id).addEventListener('hidden.bs.modal', stopAllCams));
@@ -2625,7 +2705,7 @@
 
     function kkInit() {
       if (kkList) return;
-      kkPad = mountPad($('kkPad'), { handler: (p, q) => kkList.add(p, q), min: 0 });
+      kkPad = mountPad($('kkPad'), { handler: (p, q) => kkList.add(p, q), min: 0, askHint: 'Nhập số lượng đếm lần này (được cộng dồn vào số đã quét)' });
       kkList = LineList($('kkLines'), { min: 0, onChange: kkOnChange, empty: 'Chưa quét sản phẩm nào. Quét liên tục, hoặc quét xong nhập số lượng đếm được.' });
       $('kkNote').addEventListener('input', kkSaveDraft);
       $('kkOutlet').addEventListener('change', kkSaveDraft);
@@ -2689,7 +2769,7 @@
       if (!outlet) { alert('Vui lòng chọn outlet kiểm kê.'); return; }
       if (!kkList.lines.length) { alert('Chưa quét sản phẩm nào.'); return; }
       const t = kkList.totals();
-      if (!confirm('Gửi kết quả kiểm kê outlet "' + outlet + '"?\n\n' + t.skus + ' mã hàng · tổng ' + fmtInt(t.qty) + ' sản phẩm.\nSản phẩm không quét sẽ được tính là số lượng 0 khi so với tồn hệ thống.')) return;
+      if (!confirm('Hoàn tất kiểm kê outlet "' + outlet + '"?\n\n' + t.skus + ' mã hàng · tổng ' + fmtInt(t.qty) + ' sản phẩm.\nSản phẩm không quét sẽ được tính là số lượng 0 khi so với tồn hệ thống.')) return;
       if (!kkClientId) kkClientId = newClientId();
       const btn = $('kkSend'); btn.disabled = true;
       callServer('kkSubmit', [{ outlet: outlet, note: $('kkNote').value.trim(), clientId: kkClientId, lines: kkList.get() }], function(res) {

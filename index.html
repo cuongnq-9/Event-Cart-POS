@@ -1044,7 +1044,8 @@
           '<input class="qty-input" type="text" inputmode="numeric" pattern="[0-9]*" enterkeyhint="done" autocomplete="off" autocorrect="off" placeholder="Nhập số lượng" value="">' +
           '<div class="qty-err"></div>' +
           '<div class="qty-btns"><button type="button" data-x="0" style="background:#e2e8f0">Bỏ qua</button><button type="button" data-x="1" style="background:#16a34a;color:#fff">Xác nhận</button></div></div>';
-        document.body.appendChild(ov);
+        // Phải gắn BÊN TRONG cửa sổ (modal) đang mở: Bootstrap giữ focus trong modal, nếu ô nhập nằm ngoài thì bị đẩy focus về nút đóng → không bật bàn phím
+        (document.querySelector('.modal.show') || document.body).appendChild(ov);
         const inp = ov.querySelector('.qty-input'), err = ov.querySelector('.qty-err');
         let sign = 1;
         const min = o.min == null ? 0 : o.min;
@@ -1062,7 +1063,7 @@
           else if (x) { x.dataset.x === '1' ? commit() : done(null); }
           else if (e.target === ov) done(null);
         });
-        inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); commit(); } if (e.key === 'Escape') done(null); });
+        inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); commit(); } if (e.key === 'Escape') { e.stopPropagation(); done(null); } });
         inp.addEventListener('input', () => { inp.value = inp.value.replace(/[^0-9]/g, ''); err.textContent = ''; });
         // Trình duyệt điện thoại chỉ tự bật bàn phím khi có chạm của người dùng; nếu không bật, chạm vào ô để nhập.
         [30, 150, 400].forEach(ms => setTimeout(() => { if (document.body.contains(ov) && document.activeElement !== inp) { try { inp.focus(); } catch (e) {} } }, ms));

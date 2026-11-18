@@ -87,8 +87,6 @@
       .app-tab.active { background: #eef2ff; color: var(--primary-color); box-shadow: none; }
       .app-main { padding-left: 10px; padding-right: 10px; }
       .chip { max-width: 30vw; padding: 4px 9px; }
-      #tabHistory table th:nth-child(3), #tabHistory table td:nth-child(3),
-      #tabHistory table th:nth-child(4), #tabHistory table td:nth-child(4) { display: none; }
       .card.p-4 { padding: 14px !important; }
     }
     /* ================= CHUYỂN CHẾ ĐỘ BÁN HÀNG ================= */
@@ -208,6 +206,19 @@
     .qty-sign { display: flex; gap: 8px; margin-bottom: 10px; }
     .qty-sign button { flex: 1; border: 2px solid #cbd5e1; background: #fff; border-radius: 12px; padding: 10px; font-weight: 700; }
     .qty-sign button.on { background: #fef3c7; border-color: #f59e0b; color: #92400e; }
+    /* thẻ giao dịch / đơn hàng cho điện thoại (Lịch sử, Báo cáo) */
+    .oc { background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 10px 12px; margin-bottom: 8px; }
+    .oc.oc-off { background: #f8fafc; opacity: .8; }
+    .oc-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .oc-amt { font-weight: 800; font-size: 1.05rem; white-space: nowrap; }
+    .oc-meta { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 4px; font-size: .88rem; font-weight: 600; color: #1e293b; }
+    .oc-meta i { color: #64748b; margin-right: 5px; }
+    .oc-meta .oc-outlet { background: #eef2ff; color: #3730a3; border-radius: 999px; padding: 1px 10px; }
+    .oc-meta .oc-outlet i { color: #4f46e5; }
+    .oc-sub { font-size: .8rem; color: #64748b; margin-top: 3px; }
+    .oc-bottom { display: flex; justify-content: space-between; align-items: flex-end; gap: 8px; margin-top: 6px; }
+    .oc-act { display: flex; gap: 4px; }
+    #historyCards, #reportCards, .oc { width: 100%; align-self: stretch; }
   </style>
 </head>
 <body class="app-body">
@@ -454,7 +465,8 @@
             <h4 class="fw-bold text-dark mb-0"><i class="fa-solid fa-clock-rotate-left text-primary me-2"></i>Lịch Sử Đơn Hàng <small class="text-muted fs-6">/ Order History</small></h4>
             <button class="btn btn-outline-secondary btn-sm" onclick="loadHistoryData()"><i class="fa-solid fa-rotate me-1"></i> Làm mới</button>
           </div>
-          <div class="table-responsive">
+          <div id="historyCards" class="d-md-none"></div>
+          <div class="table-responsive d-none d-md-block">
             <table class="table table-hover table-bordered align-middle">
               <thead class="table-light">
                 <tr>
@@ -614,7 +626,8 @@
               </div>
             </div>
           </div>
-          <div class="table-responsive">
+          <div id="reportCards" class="d-md-none"></div>
+          <div class="table-responsive d-none d-md-block">
             <table class="table table-striped table-bordered align-middle">
               <thead class="table-light">
                 <tr>
@@ -2122,11 +2135,13 @@
     function loadHistoryData() {
       let tbody = document.getElementById('historyTableBody');
       tbody.innerHTML = `<tr><td colspan="8" class="text-center text-muted">Đang tải lịch sử đơn hàng...</td></tr>`;
+      $('historyCards').innerHTML = '<div class="ll-empty">Đang tải lịch sử đơn hàng...</div>';
 
       callServer('getOrderHistory', [], function(orders) {
         historyOrders = {};
         if (!orders || orders.length === 0) {
           tbody.innerHTML = `<tr><td colspan="8" class="text-center text-muted">Chưa có lịch sử đơn hàng nào.</td></tr>`;
+          $('historyCards').innerHTML = '<div class="ll-empty">Chưa có lịch sử đơn hàng nào.</div>';
           return;
         }
 
@@ -2164,7 +2179,24 @@
           `;
         });
         tbody.innerHTML = html;
-      }, err => tbody.innerHTML = `<tr><td colspan="8" class="text-center text-danger">Lỗi: ${esc(err.message)}</td></tr>`);
+        renderHistoryCards(orders);
+      }, err => { tbody.innerHTML = `<tr><td colspan="8" class="text-center text-danger">Lỗi: ${esc(err.message)}</td></tr>`; $('historyCards').innerHTML = '<div class="ll-empty text-danger">Lỗi: ' + esc(err.message) + '</div>'; });
+    }
+
+    function renderHistoryCards(orders) {
+      $('historyCards').innerHTML = orders.map(function(o) {
+        const code = esc(o.orderCode), canceled = o.status === 'Canceled';
+        const hasFoc = (o.items || []).some(i => i.type === 'FOC');
+        return '<div class="oc' + (canceled ? ' oc-off' : '') + '">' +
+          '<div class="oc-top"><b>' + code + '</b><span class="badge ' + (canceled ? 'bg-danger' : 'bg-success') + '">' + esc(o.status) + '</span></div>' +
+          '<div class="oc-meta"><span class="oc-outlet"><i class="fa-solid fa-store"></i>' + esc(o.outlet || '-') + '</span><span><i class="fa-solid fa-user"></i>' + esc(o.salesperson || '-') + '</span></div>' +
+          (o.editedBy ? '<div class="oc-sub"><i class="fa-solid fa-pen"></i> sửa bởi ' + esc(o.editedBy) + '</div>' : '') +
+          '<div class="oc-sub"><i class="fa-regular fa-clock"></i> ' + fmtDateTime(o.date) + ' · ' + esc(o.customerName || 'Khách lẻ') + (o.customerPhone ? ' · ' + esc(o.customerPhone) : '') + '</div>' +
+          '<div class="oc-bottom"><div><div class="oc-amt text-primary">' + fmtMoney(parseFloat(o.grandTotal) || 0) + ' VNĐ</div>' +
+          ((o.discount > 0 || hasFoc) ? '<div class="oc-sub">' + (o.discount > 0 ? 'Giảm ' + fmtMoney(o.discount) : '') + (hasFoc ? ' <span class="badge bg-warning text-dark">Có FOC</span>' : '') + '</div>' : '') + '</div>' +
+          '<div class="oc-act"><button class="btn btn-outline-primary btn-sm" onclick="openDetailModal(\'' + code + '\')"><i class="fa-solid fa-eye"></i></button>' +
+          (canceled ? '' : ' <button class="btn btn-outline-warning btn-sm" onclick="editOrder(\'' + code + '\')"><i class="fa-solid fa-pen"></i></button> <button class="btn btn-outline-danger btn-sm" onclick="cancelOrder(\'' + code + '\')"><i class="fa-solid fa-ban"></i></button>') + '</div></div></div>';
+      }).join('');
     }
 
     function openDetailModal(orderCode) {
@@ -2892,6 +2924,7 @@
       document.getElementById('reportUserLabel').innerText = isAdmin ? (filter || 'Tất cả nhân viên') : session.user;
       let tbody = document.getElementById('reportTableBody');
       tbody.innerHTML = `<tr><td colspan="7" class="text-center text-muted">Đang tổng hợp báo cáo...</td></tr>`;
+      $('reportCards').innerHTML = '<div class="ll-empty">Đang tổng hợp báo cáo...</div>';
 
       const start = new Date(); start.setHours(0, 0, 0, 0);          // ca làm việc = ngày hôm nay (giờ máy đang dùng)
       const end = new Date(start); end.setDate(end.getDate() + 1);
@@ -2899,7 +2932,7 @@
       callServer('getShiftReport', [start.toISOString(), end.toISOString(), filter], function(rep) {
         const typeInfo = { Sale: ['Bán mới', 'bg-success'], Edit: ['Sửa đơn', 'bg-warning text-dark'], Cancel: ['Hủy đơn', 'bg-danger'] };
         const sums = { Sale: 0, Edit: 0, Cancel: 0 };
-        let html = '';
+        let html = '', cards = '';
         rep.events.forEach(e => {
           const t = typeInfo[e.type] || [e.type, 'bg-secondary'];
           sums[e.type] = (sums[e.type] || 0) + e.amount;
@@ -2908,6 +2941,11 @@
           else if (e.type === 'Cancel') note = `Hoàn lại đơn ${fmtMoney(e.oldTotal)}`;
           if (e.type !== 'Sale' && e.owner && e.owner !== e.user) note += ` · đơn của ${esc(e.owner)}`;
           const amtClass = e.amount < 0 ? 'text-danger' : 'text-success';
+          cards += '<div class="oc"><div class="oc-top"><span><b>' + esc(e.orderCode) + '</b> <span class="badge ' + t[1] + '">' + t[0] + '</span></span>' +
+            '<span class="oc-amt ' + amtClass + '">' + (e.amount > 0 ? '+' : '') + fmtMoney(e.amount) + '</span></div>' +
+            '<div class="oc-meta"><span class="oc-outlet"><i class="fa-solid fa-store"></i>' + esc(e.outlet || '-') + '</span><span><i class="fa-solid fa-user"></i>' + esc(e.user) + '</span></div>' +
+            '<div class="oc-sub"><i class="fa-regular fa-clock"></i> ' + fmtDateTime(e.time) + ' · ' + esc(e.customer || 'Khách lẻ') + '</div>' +
+            (note ? '<div class="oc-sub">' + note + '</div>' : '') + '</div>';
           html += `
             <tr>
               <td><b>${esc(e.orderCode)}</b></td>
@@ -2920,6 +2958,7 @@
             </tr>`;
         });
         tbody.innerHTML = html || `<tr><td colspan="7" class="text-center text-muted">Chưa có giao dịch nào trong ngày hôm nay.</td></tr>`;
+        $('reportCards').innerHTML = cards || '<div class="ll-empty">Chưa có giao dịch nào trong ngày hôm nay.</div>';
         document.getElementById('shiftTotalRevenue').innerText = fmtMoney(rep.total);
         document.getElementById('rptSale').innerText = fmtMoney(sums.Sale);
         document.getElementById('rptEdit').innerText = fmtMoney(sums.Edit);
@@ -2927,7 +2966,7 @@
         document.getElementById('reportByUser').innerHTML = (isAdmin && !filter && rep.byUser.length > 1)
           ? 'Theo nhân viên: ' + rep.byUser.map(u => `<span class="badge bg-light text-dark border me-1">${esc(u.user)}: ${fmtMoney(u.total)}</span>`).join('')
           : '';
-      }, err => tbody.innerHTML = `<tr><td colspan="7" class="text-center text-danger">Lỗi: ${esc(err.message)}</td></tr>`);
+      }, err => { tbody.innerHTML = `<tr><td colspan="7" class="text-center text-danger">Lỗi: ${esc(err.message)}</td></tr>`; $('reportCards').innerHTML = '<div class="ll-empty text-danger">Lỗi: ' + esc(err.message) + '</div>'; });
     }
 
     function convertNumberToWordsBilingual(amount) {

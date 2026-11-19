@@ -561,8 +561,8 @@
             </div>
             <div class="ms-auto d-flex flex-wrap gap-2 align-items-end">
               <div><label class="form-label small mb-0">Outlet</label><select id="ohOutlet" class="form-select form-select-sm" onchange="loadOnHand()"><option value="">Tất cả outlet</option></select></div>
-              <button class="btn btn-outline-primary btn-sm" onclick="loadOnHand()"><i class="fa-solid fa-rotate me-1"></i>Làm mới</button>
-              <button class="btn btn-success btn-sm" onclick="downloadOnHandExcel()"><i class="fa-solid fa-file-excel me-1"></i>Tải Excel</button>
+              <button class="btn btn-primary btn-sm" onclick="loadOnHand()"><i class="fa-solid fa-magnifying-glass me-1"></i>Xem tồn kho</button>
+              <button class="btn btn-outline-secondary btn-sm" onclick="downloadOnHandExcel()"><i class="fa-solid fa-file-excel me-1"></i>Tải file Excel</button>
             </div>
           </div>
           <div class="d-flex flex-wrap gap-3 align-items-center mb-2">
@@ -2467,7 +2467,19 @@
         onHandData = res; $('ohMsg').innerHTML = '';
         fillOnHandOutlets(res.outlets);
         renderOnHand();
-      }, err => { $('ohMsg').innerHTML = '<div class="alert alert-danger py-2 small">Lỗi: ' + esc(err.message) + '</div>'; });
+      }, function(err) {
+        if (/Hàm không hợp lệ/.test(err.message) && session.role === 'Admin') {          // Code.gs trên Google chưa cập nhật bản mới → tính tạm từ báo cáo nhập-xuất-tồn
+          callServer('getStockReport', [$('ohOutlet').value, stkToday(), stkToday()], function(res) {
+            onHandData = { outlet: $('ohOutlet').value, asOf: new Date().toISOString(), outlets: res.outlets,
+              rows: res.rows.map(r => ({ outlet: r.outlet, code: r.code, name: r.name, onHand: r.closing, noBase: r.noBase })) };
+            fillOnHandOutlets(res.outlets); renderOnHand();
+            $('ohMsg').innerHTML += '<div class="alert alert-warning py-2 small">Máy chủ Apps Script chưa là bản mới nhất nên đang tính tạm từ báo cáo Nhập - Xuất - Tồn. Hãy deploy lại Code.gs (New version) để Nhân viên cũng xem được.</div>';
+          }, e2 => { $('ohMsg').innerHTML = '<div class="alert alert-danger py-2 small">Lỗi: ' + esc(e2.message) + '</div>'; });
+          return;
+        }
+        const old = /Hàm không hợp lệ/.test(err.message) ? ' Apps Script chưa được cập nhật: hãy dán Code.gs mới và Deploy → Manage deployments → Edit → New version.' : '';
+        $('ohMsg').innerHTML = '<div class="alert alert-danger py-2 small">Lỗi: ' + esc(err.message) + old + '</div>';
+      });
     }
     function onHandViewRows() {
       const split = $('ohSplit').checked && !$('ohOutlet').value, hideZero = $('ohHideZero').checked, q = foldKey($('ohSearch').value);

@@ -553,6 +553,33 @@
 
       <!-- TAB: NHẬP – XUẤT – TỒN (chỉ Admin) -->
       <div class="tab-pane fade" id="tabStock" role="tabpanel">
+        <div class="card p-4 mb-4" id="ohCard">
+          <div class="d-flex flex-wrap align-items-end gap-3 mb-3">
+            <div>
+              <h4 class="fw-bold text-dark mb-0"><i class="fa-solid fa-boxes-stacked text-primary me-2"></i>Tra cứu tồn kho (On-hand)</h4>
+              <div class="text-muted small">Số lượng tồn hiện tại theo hệ thống. Xem tất cả outlet hoặc chọn từng outlet. Chỉ để tra cứu, không thay đổi dữ liệu.</div>
+            </div>
+            <div class="ms-auto d-flex flex-wrap gap-2 align-items-end">
+              <div><label class="form-label small mb-0">Outlet</label><select id="ohOutlet" class="form-select form-select-sm" onchange="loadOnHand()"><option value="">Tất cả outlet</option></select></div>
+              <button class="btn btn-outline-primary btn-sm" onclick="loadOnHand()"><i class="fa-solid fa-rotate me-1"></i>Làm mới</button>
+              <button class="btn btn-success btn-sm" onclick="downloadOnHandExcel()"><i class="fa-solid fa-file-excel me-1"></i>Tải Excel</button>
+            </div>
+          </div>
+          <div class="d-flex flex-wrap gap-3 align-items-center mb-2">
+            <input id="ohSearch" class="form-control form-control-sm" style="max-width: 260px;" placeholder="Tìm mã hàng / tên hàng" oninput="renderOnHand()">
+            <div class="form-check mb-0"><input class="form-check-input" type="checkbox" id="ohSplit" onchange="renderOnHand()" checked><label class="form-check-label small" for="ohSplit">Tách từng outlet (khi xem tất cả outlet)</label></div>
+            <div class="form-check mb-0"><input class="form-check-input" type="checkbox" id="ohHideZero" onchange="renderOnHand()"><label class="form-check-label small" for="ohHideZero">Ẩn mã tồn = 0</label></div>
+          </div>
+          <div id="ohMsg"></div>
+          <div class="table-responsive" style="max-height: 520px; overflow-y: auto;">
+            <table class="table table-sm table-bordered table-hover align-middle mb-0">
+              <thead class="table-light sticky-top"><tr id="ohHead"></tr></thead>
+              <tbody id="ohBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div id="stkAdmin">
         <div class="card p-4 mb-4">
           <div class="d-flex flex-wrap align-items-end gap-3 mb-3">
             <div>
@@ -602,6 +629,7 @@
             </table>
           </div>
         </div>
+        </div>
       </div>
 
       <!-- TAB 3: REPORT -->
@@ -611,8 +639,11 @@
             <div class="col-md-6">
               <h4 class="fw-bold text-dark mb-1"><i class="fa-solid fa-chart-line text-primary me-2"></i>Báo Cáo Thu Tiền Trong Ngày</h4>
               <p class="text-muted small mb-2">Ca làm việc của: <b id="reportUserLabel" class="text-dark">-</b>. Tiền bán mới, tiền chênh lệch khi sửa đơn và tiền hoàn khi hủy đơn đều tính vào <b>người thực hiện</b> (sheet <code>Cash ledger</code>).</p>
-              <div id="reportFilterBox" style="display:none;" class="mb-2">
-                <select id="reportUserFilter" class="form-select form-select-sm d-inline-block w-auto" onchange="loadReportData()">
+              <div id="reportFilterBox" style="display:none;" class="mb-2 d-flex flex-wrap gap-2">
+                <select id="reportOutletFilter" class="form-select form-select-sm w-auto" onchange="loadReportData()">
+                  <option value="">Tất cả outlet</option>
+                </select>
+                <select id="reportUserFilter" class="form-select form-select-sm w-auto" onchange="loadReportData()">
                   <option value="">Tất cả nhân viên</option>
                 </select>
               </div>
@@ -1359,8 +1390,9 @@
       const isAdmin = sess.role === 'Admin';
       document.getElementById('adminUserPanel').style.display = isAdmin ? '' : 'none';
       document.getElementById('reportFilterBox').style.display = isAdmin ? '' : 'none';
+      document.getElementById('reportUserFilter').value = ''; document.getElementById('reportOutletFilter').value = '';
       document.getElementById('navDashboard').style.display = isAdmin ? '' : 'none';
-      document.getElementById('navStock').style.display = isAdmin ? '' : 'none';
+      document.getElementById('navStock').style.display = '';
       if (isAdmin) loadUserAdmin();
       if (typeof kkFillOutlets === 'function' && $('kkOutlet')) kkFillOutlets();
     }
@@ -1406,10 +1438,7 @@
         const outlets = Array.from(new Set(adminUsers.map(u => u.outlet).filter(Boolean)));
         document.getElementById('outletList').innerHTML = outlets.map(o => `<option value="${esc(o)}">`).join('');
 
-        const f = document.getElementById('reportUserFilter'), keep = f.value;
-        const names = Array.from(new Set(adminUsers.map(u => u.name)));
-        f.innerHTML = '<option value="">Tất cả nhân viên</option>' + names.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
-        f.value = names.indexOf(keep) >= 0 ? keep : '';
+        reportFillFilters(adminUsers.map(u => u.name), adminUsers.map(u => u.outlet).filter(Boolean));
       }, err => alert(err.message));
     }
 
@@ -2423,8 +2452,69 @@
       });
     }
 
+    // ----- Tra cứu tồn kho hiện tại (Admin + Staff) -----
+    let onHandData = null;
+    function fillOnHandOutlets(list) {
+      const el = $('ohOutlet'); if (!el) return;
+      list = (list && list.length) ? list : ((globalData && globalData.outlets) || []);
+      const o = outletOptions(list, true, el.value);
+      el.innerHTML = o.html; el.value = o.value;
+    }
+    function loadOnHand() {
+      if (!session) return;
+      $('ohMsg').innerHTML = '<div class="text-muted small my-2">Đang tải tồn kho...</div>';
+      callServer('getOnHand', [$('ohOutlet').value], function(res) {
+        onHandData = res; $('ohMsg').innerHTML = '';
+        fillOnHandOutlets(res.outlets);
+        renderOnHand();
+      }, err => { $('ohMsg').innerHTML = '<div class="alert alert-danger py-2 small">Lỗi: ' + esc(err.message) + '</div>'; });
+    }
+    function onHandViewRows() {
+      const split = $('ohSplit').checked && !$('ohOutlet').value, hideZero = $('ohHideZero').checked, q = foldKey($('ohSearch').value);
+      let rows = onHandData.rows.map(r => Object.assign({}, r));
+      if (!split) {
+        const m = {};
+        rows.forEach(r => {
+          const o = m[r.code] || (m[r.code] = { outlet: '', code: r.code, name: r.name, onHand: 0, noBase: false });
+          o.onHand += r.onHand || 0; o.noBase = o.noBase || r.noBase; if (!o.name && r.name) o.name = r.name;
+        });
+        rows = Object.keys(m).map(k => m[k]).sort((a, b) => String(a.code).localeCompare(String(b.code)));
+      }
+      const total = rows.length;
+      if (hideZero) rows = rows.filter(r => r.onHand !== 0);
+      if (q) rows = rows.filter(r => foldKey(r.code + ' ' + r.name).indexOf(q) >= 0);
+      return { rows: rows, split: split, total: total };
+    }
+    function renderOnHand() {
+      if (!onHandData) return;
+      const v = onHandViewRows(), rows = v.rows;
+      $('ohHead').innerHTML = (v.split ? '<th>Outlet</th>' : '') + '<th>Mã hàng</th><th>Tên hàng</th><th class="text-end-num">Tồn hiện tại</th>';
+      let sum = 0;
+      $('ohBody').innerHTML = rows.length ? rows.map(function(r) {
+        sum += r.onHand || 0;
+        const flag = r.noBase ? ' <span class="badge bg-warning text-dark" title="Chưa có tồn đầu (counting) cho mã này: tồn tính từ 0">chưa có tồn đầu</span>' : '';
+        return '<tr>' + (v.split ? '<td>' + esc(r.outlet) + '</td>' : '') + '<td><b>' + esc(r.code) + '</b>' + flag + '</td><td>' + esc(r.name) + '</td>' +
+          '<td class="text-end-num fw-bold ' + (r.onHand < 0 ? 'stk-neg' : (r.onHand === 0 ? 'text-muted' : '')) + '">' + fmtInt(r.onHand) + '</td></tr>';
+      }).join('') + '<tr class="table-light fw-bold"><td colspan="' + (v.split ? 3 : 2) + '">Tổng ' + fmtInt(rows.length) + ' dòng</td><td class="text-end-num">' + fmtInt(sum) + '</td></tr>'
+        : '<tr><td colspan="' + (v.split ? 4 : 3) + '" class="text-center text-muted">Không có dữ liệu tồn kho.</td></tr>';
+      const asOf = onHandData.asOf ? new Date(onHandData.asOf) : null;
+      $('ohMsg').innerHTML = asOf ? '<div class="text-muted small mb-1">Tồn tính đến ' + fmtDateTime(asOf.toISOString()) + ' · ' + (onHandData.outlet ? 'Outlet ' + esc(onHandData.outlet) : 'Tất cả outlet') + '</div>' : '';
+    }
+    function downloadOnHandExcel() {
+      if (!onHandData) { alert('Chưa có dữ liệu. Hãy bấm Làm mới.'); return; }
+      const v = onHandViewRows();
+      const aoa = [(v.split ? ['Outlet'] : []).concat(['Mã hàng', 'Tên hàng', 'Tồn hiện tại'])].concat(v.rows.map(r => (v.split ? [r.outlet] : []).concat([r.code, r.name, r.onHand])));
+      const ov = $('ohOutlet').value;
+      saveAoa(aoa, 'ton-kho_' + (ov ? foldKey(ov) : 'tat-ca-outlet') + '_' + stkToday(), 'Ton-kho', ['Tên hàng']);
+    }
+
     function openStockTab() {
-      if (!session || session.role !== 'Admin') return;
+      if (!session) return;
+      const isAdm = session.role === 'Admin';
+      $('stkAdmin').style.display = isAdm ? '' : 'none';
+      fillOnHandOutlets(Array.from(new Set(((globalData && globalData.outlets) || []).concat(isAdm ? (adminUsers || []).map(u => u.outlet).filter(Boolean) : []))));
+      loadOnHand();
+      if (!isAdm) return;
       buildStockModals();
       if (!$('stkFrom').value || !$('stkTo').value) {
         const t = new Date();
@@ -2917,11 +3007,24 @@
     }
 
     // --- TAB REPORT LOGIC (TIỀN THU THEO NGƯỜI THỰC HIỆN, TỪ SHEET Cash ledger) ---
+    // Dựng danh sách lọc (giữ lựa chọn hiện tại; gộp thêm tên/outlet từ dữ liệu mới)
+    function reportFillFilters(names, outlets) {
+      const set = (id, all, list) => {
+        const el = document.getElementById(id); if (!el) return;
+        const keep = el.value, cur = Array.from(el.options).map(o => o.value).filter(Boolean);
+        const uniq = Array.from(new Set(cur.concat(list || []))).sort((a, b) => String(a).localeCompare(String(b)));
+        el.innerHTML = '<option value="">' + all + '</option>' + uniq.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
+        el.value = uniq.indexOf(keep) >= 0 ? keep : '';
+      };
+      set('reportUserFilter', 'Tất cả nhân viên', names);
+      set('reportOutletFilter', 'Tất cả outlet', outlets);
+    }
     function loadReportData() {
       if (!session) return;
       const isAdmin = session.role === 'Admin';
       const filter = isAdmin ? document.getElementById('reportUserFilter').value : '';
-      document.getElementById('reportUserLabel').innerText = isAdmin ? (filter || 'Tất cả nhân viên') : session.user;
+      const fOutlet = isAdmin ? document.getElementById('reportOutletFilter').value : '';
+      document.getElementById('reportUserLabel').innerText = isAdmin ? ((fOutlet || 'Tất cả outlet') + ' · ' + (filter || 'Tất cả nhân viên')) : session.user;
       let tbody = document.getElementById('reportTableBody');
       tbody.innerHTML = `<tr><td colspan="7" class="text-center text-muted">Đang tổng hợp báo cáo...</td></tr>`;
       $('reportCards').innerHTML = '<div class="ll-empty">Đang tổng hợp báo cáo...</div>';
@@ -2929,7 +3032,8 @@
       const start = new Date(); start.setHours(0, 0, 0, 0);          // ca làm việc = ngày hôm nay (giờ máy đang dùng)
       const end = new Date(start); end.setDate(end.getDate() + 1);
 
-      callServer('getShiftReport', [start.toISOString(), end.toISOString(), filter], function(rep) {
+      callServer('getShiftReport', [start.toISOString(), end.toISOString(), filter, fOutlet], function(rep) {
+        if (isAdmin) reportFillFilters(rep.byUser.map(u => u.user), rep.outlets || []);
         const typeInfo = { Sale: ['Bán mới', 'bg-success'], Edit: ['Sửa đơn', 'bg-warning text-dark'], Cancel: ['Hủy đơn', 'bg-danger'] };
         const sums = { Sale: 0, Edit: 0, Cancel: 0 };
         let html = '', cards = '';
@@ -2963,8 +3067,10 @@
         document.getElementById('rptSale').innerText = fmtMoney(sums.Sale);
         document.getElementById('rptEdit').innerText = fmtMoney(sums.Edit);
         document.getElementById('rptCancel').innerText = fmtMoney(sums.Cancel);
-        document.getElementById('reportByUser').innerHTML = (isAdmin && !filter && rep.byUser.length > 1)
-          ? 'Theo nhân viên: ' + rep.byUser.map(u => `<span class="badge bg-light text-dark border me-1">${esc(u.user)}: ${fmtMoney(u.total)}</span>`).join('')
+        const chip = (n, v) => `<span class="badge bg-light text-dark border me-1">${esc(n)}: ${fmtMoney(v)}</span>`;
+        document.getElementById('reportByUser').innerHTML = isAdmin
+          ? ((rep.byOutlet && rep.byOutlet.length > 1 ? '<div>Theo outlet: ' + rep.byOutlet.map(o => chip(o.outlet, o.total)).join('') + '</div>' : '') +
+             (rep.byUser.length > 1 ? '<div>Theo nhân viên: ' + rep.byUser.map(u => chip(u.user, u.total)).join('') + '</div>' : ''))
           : '';
       }, err => { tbody.innerHTML = `<tr><td colspan="7" class="text-center text-danger">Lỗi: ${esc(err.message)}</td></tr>`; $('reportCards').innerHTML = '<div class="ll-empty text-danger">Lỗi: ' + esc(err.message) + '</div>'; });
     }

@@ -2473,12 +2473,18 @@
             onHandData = { outlet: $('ohOutlet').value, asOf: new Date().toISOString(), outlets: res.outlets,
               rows: res.rows.map(r => ({ outlet: r.outlet, code: r.code, name: r.name, onHand: r.closing, noBase: r.noBase })) };
             fillOnHandOutlets(res.outlets); renderOnHand();
-            $('ohMsg').innerHTML += '<div class="alert alert-warning py-2 small">Máy chủ Apps Script chưa là bản mới nhất nên đang tính tạm từ báo cáo Nhập - Xuất - Tồn. Hãy deploy lại Code.gs (New version) để Nhân viên cũng xem được.</div>';
           }, e2 => { $('ohMsg').innerHTML = '<div class="alert alert-danger py-2 small">Lỗi: ' + esc(e2.message) + '</div>'; });
           return;
         }
-        const old = /Hàm không hợp lệ/.test(err.message) ? ' Apps Script chưa được cập nhật: hãy dán Code.gs mới và Deploy → Manage deployments → Edit → New version.' : '';
-        $('ohMsg').innerHTML = '<div class="alert alert-danger py-2 small">Lỗi: ' + esc(err.message) + old + '</div>';
+        const isOld = /Hàm không hợp lệ/.test(err.message);
+        $('ohMsg').innerHTML = '<div class="alert alert-danger py-2 small" id="ohErr">Lỗi: ' + esc(err.message) + (isOld ? '<div class="mt-1" id="ohDiag">Đang kiểm tra phiên bản máy chủ...</div>' : '') + '</div>';
+        if (!isOld) return;
+        const url = (window.APP_API_URL || '').trim();
+        fetch(url + (url.indexOf('?') >= 0 ? '&' : '?') + 'ping=1').then(r => r.json()).then(function(j) {
+          const el = $('ohDiag'); if (!el) return;
+          el.innerHTML = 'Máy chủ này đang chạy phiên bản <b>' + esc(j.version || '(không rõ)') + '</b>; cần phiên bản <b>2026-11-19a</b>. ' +
+            'Link đang dùng: <code>…' + esc(url.slice(-24)) + '</code>. Hãy deploy New version đúng deployment có link này.';
+        }).catch(function() { const el = $('ohDiag'); if (el) el.textContent = 'Không đọc được phiên bản máy chủ. Hãy kiểm tra link /exec trong config.js và deploy lại Code.gs (New version).'; });
       });
     }
     function onHandViewRows() {

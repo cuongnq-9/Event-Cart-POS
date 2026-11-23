@@ -7,7 +7,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <script src="config.js"></script>
+  <script>document.write("<script src=config.js?t=" + Date.now() + "><\/script>");</script>
   <title>Event Cart POS</title>
   <!-- Nhập font Inter chuẩn, hỗ trợ tiếng Việt sắc nét không lỗi font -->
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -776,8 +776,9 @@
         </div>
         <div class="modal-footer bg-white">
           <button type="button" class="btn btn-outline-secondary px-4" data-bs-dismiss="modal" onclick="onPreviewClosed()"><i class="fa-solid fa-xmark me-1"></i> Đóng / Hủy</button>
-          <button type="button" class="btn btn-outline-success px-3" onclick="executePrint()"><i class="fa-solid fa-print me-1"></i> In bằng Chrome</button>
-          <button type="button" class="btn btn-success px-4 fw-bold shadow-sm" onclick="executePrintRawBT()"><i class="fa-solid fa-bluetooth-b me-1"></i> In qua RawBT</button>
+          <button type="button" class="btn btn-outline-success px-3" onclick="executePrint()"><i class="fa-solid fa-print me-1"></i> <span id="lblPrintBrowser">In bằng Chrome</span></button>
+          <button type="button" id="btnRawBT" class="btn btn-success px-4 fw-bold shadow-sm" onclick="executePrintRawBT()"><i class="fa-solid fa-bluetooth-b me-1"></i> In qua RawBT</button>
+          <button type="button" id="btnShareBill" class="btn btn-success px-4 fw-bold shadow-sm d-none" onclick="shareBillImage()"><i class="fa-solid fa-share-from-square me-1"></i> Lưu / chia sẻ ảnh bill</button>
         </div>
       </div>
     </div>
@@ -1938,6 +1939,7 @@
       }
 
       document.getElementById('receiptPreview').innerHTML = '<div class="rc-paper">' + buildReceiptHtml(lastReceipt) + '</div>';
+      setupPrintButtons();
       bootstrap.Modal.getOrCreateInstance(document.getElementById('previewModal')).show();
     }
 
@@ -1962,6 +1964,7 @@
           <div class="rw"><span>Ngày / Date:</span><span>${esc(fmtDateTime(o.date))}</span></div>
           <div class="rw"><span>NV / Staff:</span><span>${esc(o.salesperson)}</span></div>
           ${o.editedBy ? `<div class="rw"><span>Sửa bởi / Edited:</span><span>${esc(o.editedBy)}</span></div>` : ''}
+          ${o.reprint ? `<div class="c b" style="margin-top:2px">*** BẢN IN LẠI / REPRINT ***</div>` : ''}
           <div>KH / Customer: <b>${esc(o.customerName)}</b></div>
           ${o.customerPhone ? `<div>SĐT / Phone: ${esc(o.customerPhone)}</div>` : ''}
           <hr>
@@ -2054,6 +2057,7 @@
       lr('Ngày / Date:', fmtDateTime(o.date), 20, false);
       lr('NV / Staff:', o.salesperson, 22, false);
       if (o.editedBy) lr('Sửa bởi / Edited:', o.editedBy, 20, false);
+      if (o.reprint) text('*** BẢN IN LẠI / REPRINT ***', 20, true, 'center');
       text('KH / Customer: ' + o.customerName, 22, false);
       if (o.customerPhone) text('SĐT / Phone: ' + o.customerPhone, 22, false);
       dashed();
@@ -2115,8 +2119,31 @@
       try { window.top.location.href = url; } catch (e) { window.location.href = url; }
     }
 
+    const IS_ANDROID = /Android/i.test(navigator.userAgent);
+    const IS_IOS = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    function setupPrintButtons() {                       // RawBT (intent:) chỉ có trên Android; iOS dùng AirPrint hoặc ảnh bill
+      document.getElementById('btnRawBT').classList.toggle('d-none', !IS_ANDROID);
+      document.getElementById('btnShareBill').classList.toggle('d-none', !IS_IOS);
+      if (IS_IOS) document.getElementById('lblPrintBrowser').textContent = 'In (AirPrint)';
+    }
+    function shareBillImage() {
+      if (!lastReceipt) return;
+      const r = renderReceiptCanvas(lastReceipt);
+      const c = document.createElement('canvas'); c.width = r.canvas.width; c.height = r.height;
+      c.getContext('2d').drawImage(r.canvas, 0, 0);
+      c.toBlob(function(blob) {
+        const file = new File([blob], 'bill-' + lastReceipt.orderCode + '.png', { type: 'image/png' });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          navigator.share({ files: [file], title: 'Bill ' + lastReceipt.orderCode }).catch(function() {});
+        } else {
+          const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file.name; document.body.appendChild(a); a.click(); a.remove();
+        }
+      }, 'image/png');
+    }
+
     function executePrintRawBT() {
       if (!lastReceipt) return;
+      if (!IS_ANDROID) { alert('RawBT chỉ chạy trên điện thoại Android. Trên iPhone/iPad hãy dùng "In (AirPrint)" hoặc "Lưu / chia sẻ ảnh bill".'); return; }
       try { printViaRawBT(lastReceipt); }
       catch (e) { alert("Không tạo được lệnh in RawBT: " + e.message); }
       // Không tự đóng/reset: nếu RawBT chưa in kịp hoặc lỗi, bấm lại được. Xong bấm "Đóng" để sang đơn mới.
@@ -2124,10 +2151,12 @@
 
     function executePrint() {
       if (lastReceipt) printReceipt(lastReceipt);
+      if (lastReceipt && lastReceipt.reprint) return;     // in lại đơn cũ: giữ nguyên cửa sổ và đơn đang soạn
       resetFormAfterAction(); // an toàn: nội dung in nằm trong iframe riêng nên không bị ảnh hưởng
     }
 
     function onPreviewClosed() {
+      if (lastReceipt && lastReceipt.reprint) { lastReceipt = null; return; }     // in lại: không đụng tới đơn đang soạn
       resetFormAfterAction();
     }
 
@@ -2187,8 +2216,9 @@
 
           if (o.status !== 'Canceled') {
             actionBtns += `
+              <button class="btn btn-outline-secondary btn-sm me-1" title="In lại bill" onclick="reprintOrder('${code}')"><i class="fa-solid fa-print"></i></button>
               <button class="btn btn-outline-warning btn-sm me-1" title="Chỉnh sửa" onclick="editOrder('${code}')"><i class="fa-solid fa-pen"></i></button>
-              <button class="btn btn-outline-danger btn-sm" title="Hủy đơn" onclick="cancelOrder('${code}')"><i class="fa-solid fa-ban"></i></button>
+              ${session && session.role === 'Admin' ? `<button class="btn btn-outline-danger btn-sm" title="Hủy đơn" onclick="cancelOrder('${code}')"><i class="fa-solid fa-ban"></i></button>` : ''}
             `;
           } else {
             actionBtns += `<span class="text-muted fst-italic small">Đã hủy</span>`;
@@ -2224,7 +2254,7 @@
           '<div class="oc-bottom"><div><div class="oc-amt text-primary">' + fmtMoney(parseFloat(o.grandTotal) || 0) + ' VNĐ</div>' +
           ((o.discount > 0 || hasFoc) ? '<div class="oc-sub">' + (o.discount > 0 ? 'Giảm ' + fmtMoney(o.discount) : '') + (hasFoc ? ' <span class="badge bg-warning text-dark">Có FOC</span>' : '') + '</div>' : '') + '</div>' +
           '<div class="oc-act"><button class="btn btn-outline-primary btn-sm" onclick="openDetailModal(\'' + code + '\')"><i class="fa-solid fa-eye"></i></button>' +
-          (canceled ? '' : ' <button class="btn btn-outline-warning btn-sm" onclick="editOrder(\'' + code + '\')"><i class="fa-solid fa-pen"></i></button> <button class="btn btn-outline-danger btn-sm" onclick="cancelOrder(\'' + code + '\')"><i class="fa-solid fa-ban"></i></button>') + '</div></div></div>';
+          (canceled ? '' : ' <button class="btn btn-outline-secondary btn-sm" onclick="reprintOrder(\'' + code + '\')"><i class="fa-solid fa-print"></i></button> <button class="btn btn-outline-warning btn-sm" onclick="editOrder(\'' + code + '\')"><i class="fa-solid fa-pen"></i></button>' + (session && session.role === 'Admin' ? ' <button class="btn btn-outline-danger btn-sm" onclick="cancelOrder(\'' + code + '\')"><i class="fa-solid fa-ban"></i></button>' : '')) + '</div></div></div>';
       }).join('');
     }
 
@@ -2261,11 +2291,29 @@
     }
 
     function cancelOrder(orderCode) {
-      if (confirm(`Bạn có chắc chắn muốn hủy đơn hàng ${orderCode} không?`)) {
+      if (!session || session.role !== 'Admin') { alert('Chỉ Admin mới được hủy đơn hàng.'); return; }
+      if (confirm(`Bạn có chắc chắn muốn hủy đơn hàng ${orderCode} không?\nHàng hóa sẽ được trả về tồn kho của outlet đã bán đơn này.`)) {
         callServer('cancelOrder', [orderCode],
-          res => { alert(res === 'Thành công' ? "Đã hủy đơn hàng thành công! Tiền hoàn lại được ghi vào ca của bạn." : res); loadHistoryData(); },
+          res => { alert(res === 'Thành công' ? "Đã hủy đơn hàng thành công! Tiền hoàn lại được ghi vào ca của bạn và hàng đã được trả về tồn kho outlet bán đơn." : res); loadHistoryData(); },
           err => alert("Lỗi khi hủy đơn: " + err.message));
       }
+    }
+
+    function reprintOrder(orderCode) {
+      const o = historyOrders[orderCode];
+      if (!o || o.status === 'Canceled') return;
+      lastReceipt = {
+        orderCode: o.orderCode, outlet: o.outlet, salesperson: o.salesperson, customerName: o.customerName || 'Khách hàng lẻ',
+        customerPhone: o.customerPhone || '', date: new Date(o.date), editedBy: o.editedBy || '', reprint: true,
+        items: o.items.map(i => ({ code: i.code, name: i.name, quantity: i.quantity, price: i.price, total: i.total, type: i.type, lineDiscount: i.ownDiscount || 0 })),
+        subtotal: o.subtotal, discount: o.discount, grandTotal: o.grandTotal
+      };
+      const note = document.getElementById('adjustNote');
+      note.innerHTML = 'In lại đơn <b>' + esc(o.orderCode) + '</b>: chỉ in bill, <b>không thay đổi</b> dữ liệu đơn hàng, tồn kho hay báo cáo.';
+      note.classList.remove('d-none');
+      document.getElementById('receiptPreview').innerHTML = '<div class="rc-paper">' + buildReceiptHtml(lastReceipt) + '</div>';
+      setupPrintButtons();
+      bootstrap.Modal.getOrCreateInstance(document.getElementById('previewModal')).show();
     }
 
     function editOrder(orderCode) {
@@ -2482,7 +2530,7 @@
         const url = (window.APP_API_URL || '').trim();
         fetch(url + (url.indexOf('?') >= 0 ? '&' : '?') + 'ping=1').then(r => r.json()).then(function(j) {
           const el = $('ohDiag'); if (!el) return;
-          el.innerHTML = 'Máy chủ này đang chạy phiên bản <b>' + esc(j.version || '(không rõ)') + '</b>; cần phiên bản <b>2026-11-19a</b>. ' +
+          el.innerHTML = 'Máy chủ này đang chạy phiên bản <b>' + esc(j.version || '(không rõ)') + '</b>; cần phiên bản <b>2026-11-23a</b>. ' +
             'Link đang dùng: <code>…' + esc(url.slice(-24)) + '</code>. Hãy deploy New version đúng deployment có link này.';
         }).catch(function() { const el = $('ohDiag'); if (el) el.textContent = 'Không đọc được phiên bản máy chủ. Hãy kiểm tra link /exec trong config.js và deploy lại Code.gs (New version).'; });
       });

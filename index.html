@@ -219,7 +219,52 @@
     .oc-bottom { display: flex; justify-content: space-between; align-items: flex-end; gap: 8px; margin-top: 6px; }
     .oc-act { display: flex; gap: 4px; }
     #historyCards, #reportCards, .oc { width: 100%; align-self: stretch; }
-  </style>
+  
+    /* ===== Báo cáo ngày (Admin) ===== */
+    .rpt-filters { display: flex; flex-wrap: wrap; gap: 6px; }
+    .rpt-datebar { display: flex; gap: 6px; align-items: center; flex-wrap: nowrap; }
+    .rpt-datebar input[type=date] { width: auto; min-width: 150px; }
+    .rpt-kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 10px 0 14px; }
+    .rpt-kpi { border: 1px solid #e5e7eb; border-left: 4px solid var(--c, #3b82f6); border-radius: 10px; padding: 10px 12px; background: #fff; }
+    .rpt-kpi .lb { font-size: .75rem; color: #6b7280; text-transform: uppercase; letter-spacing: .02em; }
+    .rpt-kpi .v { font-size: 1.35rem; font-weight: 700; line-height: 1.2; }
+    .rpt-kpi .s { font-size: .78rem; color: #6b7280; }
+    .rpt-kpi.main { grid-column: span 1; }
+    .rpt-up { color: #16a34a; } .rpt-down { color: #dc2626; }
+    .rpt-grp { border: 1px solid #e5e7eb; border-radius: 10px; margin-bottom: 10px; background: #fff; overflow: hidden; }
+    .rpt-grp > summary { list-style: none; cursor: pointer; padding: 10px 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; background: #f8fafc; }
+    .rpt-grp > summary::-webkit-details-marker { display: none; }
+    .rpt-grp > summary .nm { font-weight: 700; }
+    .rpt-grp > summary .tt { margin-left: auto; font-weight: 700; }
+    .rpt-grp > summary .car { transition: transform .15s; color: #6b7280; }
+    .rpt-grp[open] > summary .car { transform: rotate(90deg); }
+    .rpt-chip { font-size: .72rem; padding: 1px 8px; border-radius: 999px; background: #eef2f7; color: #374151; }
+    .rpt-chip.e { background: #fef3c7; color: #92400e; } .rpt-chip.c { background: #fee2e2; color: #991b1b; } .rpt-chip.s { background: #dcfce7; color: #166534; }
+    .rpt-row { display: flex; gap: 8px; padding: 8px 12px; border-top: 1px solid #f1f5f9; align-items: flex-start; }
+    .rpt-row .l { flex: 1; min-width: 0; } .rpt-row .r { text-align: right; font-weight: 700; white-space: nowrap; }
+    .rpt-row .sub { font-size: .76rem; color: #6b7280; }
+    @media (max-width: 767.98px) {
+      .rpt-kpis { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+      .rpt-kpi.main { grid-column: 1 / -1; }
+      .rpt-kpi .v { font-size: 1.1rem; } .rpt-kpi.main .v { font-size: 1.5rem; }
+      .rpt-kpi { padding: 8px 10px; }
+      .rpt-filters { display: grid; grid-template-columns: 1fr 1fr; }
+      .rpt-filters .rpt-datebar { grid-column: 1 / -1; }
+      #reportFilterBox .rpt-datebar input[type=date] { flex: 1; }
+    }
+    /* ===== Tổng quan: top hàng + giờ cao điểm ===== */
+    .tp-row { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 4px 0; }
+    .tp-rank { color: #9ca3af; font-size: .8rem; text-align: right; }
+    .tp-name { font-size: .88rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .tp-bar { height: 6px; border-radius: 3px; background: #3b82f6; margin-top: 3px; }
+    .tp-val { font-weight: 700; font-size: .88rem; white-space: nowrap; text-align: right; }
+    .hm-wrap { overflow-x: auto; }
+    .hm { border-collapse: separate; border-spacing: 2px; font-size: .72rem; }
+    .hm th { font-weight: 600; color: #6b7280; text-align: center; padding: 0 2px; white-space: nowrap; }
+    .hm td { min-width: 30px; height: 28px; text-align: center; border-radius: 4px; background: #f1f5f9; color: #111827; }
+    .hm td.hot { color: #fff; }
+    .hm td.pk { outline: 2px solid #f59e0b; outline-offset: -2px; font-weight: 700; }
+</style>
 </head>
 <body class="app-body">
 
@@ -535,6 +580,24 @@
             </div>
           </div>
 
+          <div class="row g-4 mb-4">
+            <div class="col-xl-6">
+              <div class="d-flex justify-content-between align-items-center mb-2">
+                <h6 class="fw-bold mb-0"><i class="fa-solid fa-ranking-star text-warning me-1"></i>Top hàng bán chạy (cả tháng)</h6>
+                <select id="dbTopBy" class="form-select form-select-sm w-auto" onchange="renderDashTop()"><option value="qty">Theo số lượng</option><option value="revenue">Theo doanh thu</option></select>
+              </div>
+              <div id="dbTop"></div>
+            </div>
+            <div class="col-xl-6">
+              <div class="d-flex justify-content-between align-items-center mb-2">
+                <h6 class="fw-bold mb-0"><i class="fa-regular fa-clock text-primary me-1"></i>Giờ cao điểm theo thứ trong tuần</h6>
+                <select id="dbHeatBy" class="form-select form-select-sm w-auto" onchange="renderDashHeat()"><option value="orders">Số đơn</option><option value="revenue">Doanh thu</option></select>
+              </div>
+              <div id="dbHeatNote" class="small text-muted mb-1"></div>
+              <div id="dbHeat" class="hm-wrap"></div>
+            </div>
+          </div>
+
           <h6 class="fw-bold">Chi tiết ngày <span id="dbDayTitle" class="text-primary"></span></h6>
           <div class="row g-4">
             <div class="col-xl-6">
@@ -639,7 +702,13 @@
             <div class="col-md-6">
               <h4 class="fw-bold text-dark mb-1"><i class="fa-solid fa-chart-line text-primary me-2"></i>Báo Cáo Thu Tiền Trong Ngày</h4>
               <p class="text-muted small mb-2">Ca làm việc của: <b id="reportUserLabel" class="text-dark">-</b>. Tiền bán mới, tiền chênh lệch khi sửa đơn và tiền hoàn khi hủy đơn đều tính vào <b>người thực hiện</b> (sheet <code>Cash ledger</code>).</p>
-              <div id="reportFilterBox" style="display:none;" class="mb-2 d-flex flex-wrap gap-2">
+              <div id="reportFilterBox" style="display:none;" class="mb-2 rpt-filters">
+                <div class="rpt-datebar">
+                  <button class="btn btn-outline-secondary btn-sm" title="Ngày trước" onclick="rptShiftDay(-1)"><i class="fa-solid fa-chevron-left"></i></button>
+                  <input type="date" id="reportDate" class="form-control form-control-sm" onchange="loadReportData()">
+                  <button class="btn btn-outline-secondary btn-sm" title="Ngày sau" onclick="rptShiftDay(1)"><i class="fa-solid fa-chevron-right"></i></button>
+                  <button class="btn btn-outline-primary btn-sm" onclick="rptShiftDay(0)">Hôm nay</button>
+                </div>
                 <select id="reportOutletFilter" class="form-select form-select-sm w-auto" onchange="loadReportData()">
                   <option value="">Tất cả outlet</option>
                 </select>
@@ -649,7 +718,7 @@
               </div>
               <div id="reportByUser" class="small text-muted"></div>
             </div>
-            <div class="col-md-6 text-end">
+            <div class="col-md-6 text-end" id="rptStaffTotal">
               <div class="bg-light p-3 rounded border d-inline-block text-start shadow-sm">
                 <span class="text-muted small text-uppercase fw-bold d-block">Tổng tiền thu ca làm việc:</span>
                 <h3 class="text-success fw-bold mb-1"><span id="shiftTotalRevenue">0</span> <small class="fs-6 text-muted">VNĐ</small></h3>
@@ -657,6 +726,11 @@
               </div>
             </div>
           </div>
+          <div id="rptAdmin" style="display:none">
+            <div id="rptKpis" class="rpt-kpis"></div>
+            <div id="rptGroups"></div>
+          </div>
+          <div id="rptStaffView">
           <div id="reportCards" class="d-md-none"></div>
           <div class="table-responsive d-none d-md-block">
             <table class="table table-striped table-bordered align-middle">
@@ -676,6 +750,7 @@
               </tbody>
             </table>
           </div>
+          </div><!-- /rptStaffView -->
         </div>
       </div>
 
@@ -2433,10 +2508,61 @@
       fillOutletTable('dbOutletBody', rev, cash);
       fillUserTable('dbUserBody', cash);
 
+      renderDashTop(); renderDashHeat();
+
       // --- chi tiết 1 ngày
       document.getElementById('dbDayTitle').innerText = selDay ? selDay.slice(8) + '/' + selDay.slice(5, 7) + '/' + selDay.slice(0, 4) : '';
       fillOutletTable('dbDayOutletBody', rev.filter(r => r.day === selDay), cash.filter(c => c.day === selDay));
       fillUserTable('dbDayUserBody', cash.filter(c => c.day === selDay));
+    }
+
+    function renderDashTop() {
+      const box = document.getElementById('dbTop');
+      if (!dbData) return;
+      if (!dbData.products) { box.innerHTML = '<div class="text-muted small">Cần cập nhật Code.gs (phiên bản 2026-12-07a) để xem mục này.</div>'; return; }
+      const outlet = document.getElementById('dbOutlet').value, by = document.getElementById('dbTopBy').value, m = {};
+      dbData.products.filter(p => !outlet || p.outlet === outlet).forEach(p => {
+        const k = String(p.code).toLowerCase(), o = m[k] || (m[k] = { code: p.code, name: p.name, qty: 0, revenue: 0, foc: 0 });
+        o.qty += p.qty; o.revenue += p.revenue; o.foc += p.foc; if (!o.name && p.name) o.name = p.name;
+      });
+      const list = Object.keys(m).map(k => m[k]).filter(o => o[by] > 0).sort((a, b) => b[by] - a[by]).slice(0, 10);
+      if (!list.length) { box.innerHTML = '<div class="text-muted small">Chưa có dữ liệu bán hàng trong tháng.</div>'; return; }
+      const mx = list[0][by];
+      box.innerHTML = list.map((o, i) => '<div class="tp-row"><div class="tp-rank">' + (i + 1) + '</div><div style="min-width:0"><div class="tp-name" title="' + esc(o.name) + '"><b>' + esc(o.code) + '</b> ' + esc(o.name) + '</div>' +
+        '<div class="tp-bar" style="width:' + Math.max(3, Math.round(o[by] / mx * 100)) + '%"></div></div>' +
+        '<div class="tp-val">' + (by === 'qty' ? fmtInt(o.qty) + ' <small class="text-muted fw-normal">· ' + fmtMoney(o.revenue) + '</small>' : fmtMoney(o.revenue) + ' <small class="text-muted fw-normal">· ' + fmtInt(o.qty) + '</small>') + '</div></div>').join('');
+    }
+    function renderDashHeat() {
+      const box = document.getElementById('dbHeat'), note = document.getElementById('dbHeatNote');
+      if (!dbData) return;
+      if (!dbData.hours) { box.innerHTML = '<div class="text-muted small">Cần cập nhật Code.gs (phiên bản 2026-12-07a) để xem mục này.</div>'; note.innerHTML = ''; return; }
+      const outlet = document.getElementById('dbOutlet').value, by = document.getElementById('dbHeatBy').value, grid = {};
+      let lo = 24, hi = -1;
+      dbData.hours.filter(h => !outlet || h.outlet === outlet).forEach(h => {
+        const k = h.dow + '|' + h.hour, o = grid[k] || (grid[k] = { orders: 0, revenue: 0 });
+        o.orders += h.orders; o.revenue += h.revenue; lo = Math.min(lo, h.hour); hi = Math.max(hi, h.hour);
+      });
+      if (hi < 0) { box.innerHTML = '<div class="text-muted small">Chưa có dữ liệu bán hàng trong tháng.</div>'; note.innerHTML = ''; return; }
+      lo = Math.min(lo, 8); hi = Math.max(hi, 20);
+      const mx = Math.max(1, ...Object.keys(grid).map(k => grid[k][by])), dn = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
+      let best = null;
+      Object.keys(grid).forEach(k => { if (!best || grid[k][by] > grid[best][by]) best = k; });
+      const short = v => by === 'orders' ? String(v) : (v >= 1e6 ? Math.round(v / 1e5) / 10 + 'tr' : Math.round(v / 1e3) + 'k');
+      let h = '<table class="hm"><tr><th></th>';
+      for (let x = lo; x <= hi; x++) h += '<th>' + x + 'h</th>';
+      h += '</tr>';
+      for (let d = 1; d <= 7; d++) {
+        h += '<tr><th>' + dn[d - 1] + '</th>';
+        for (let x = lo; x <= hi; x++) {
+          const g = grid[d + '|' + x], v = g ? g[by] : 0, a = v ? 0.15 + 0.85 * (v / mx) : 0;
+          h += '<td class="' + (a > 0.5 ? 'hot' : '') + (d + '|' + x === best ? ' pk' : '') + '" style="' + (v ? 'background:rgba(37,99,235,' + a.toFixed(2) + ')' : '') + '" title="' + dn[d - 1] + ' ' + x + 'h: ' + (g ? g.orders + ' đơn · ' + fmtMoney(g.revenue) : 'không có đơn') + '">' + (v ? short(v) : '') + '</td>';
+        }
+        h += '</tr>';
+      }
+      box.innerHTML = h + '</table>';
+      const pkEl = box.querySelector('td.pk'); if (pkEl) box.scrollLeft = Math.max(0, pkEl.offsetLeft - box.clientWidth / 2 + pkEl.offsetWidth / 2);   // điện thoại: tự cuộn tới giờ cao điểm
+      const b = grid[best], bp = best.split('|');
+      note.innerHTML = 'Cao điểm nhất: <b>' + dn[+bp[0] - 1] + ' ' + bp[1] + 'h</b> (' + b.orders + ' đơn · ' + fmtMoney(b.revenue) + '). Cộng dồn cả tháng theo giờ máy chủ.';
     }
 
     function fillOutletTable(id, rev, cash) {
@@ -3085,9 +3211,85 @@
       set('reportUserFilter', 'Tất cả nhân viên', names);
       set('reportOutletFilter', 'Tất cả outlet', outlets);
     }
+    // ===== Báo cáo ngày cho Admin: chọn ngày, thẻ tóm tắt, gom theo outlet của ĐƠN =====
+    function rptDateKey(d) { return d.getFullYear() + '-' + dbPad(d.getMonth() + 1) + '-' + dbPad(d.getDate()); }
+    function rptShiftDay(n) {
+      const el = document.getElementById('reportDate');
+      if (n === 0 || !el.value) el.value = rptDateKey(new Date());
+      else { const p = el.value.split('-'); const d = new Date(+p[0], +p[1] - 1, +p[2] + n); el.value = rptDateKey(d); }
+      loadReportData();
+    }
+    let rptSeq = 0;
+    function loadReportAdmin() {
+      const dEl = document.getElementById('reportDate');
+      if (!dEl.value) dEl.value = rptDateKey(new Date());
+      const p = dEl.value.split('-'), start = new Date(+p[0], +p[1] - 1, +p[2]), end = new Date(+p[0], +p[1] - 1, +p[2] + 1), prev = new Date(+p[0], +p[1] - 1, +p[2] - 1);
+      const filter = document.getElementById('reportUserFilter').value, fOutlet = document.getElementById('reportOutletFilter').value;
+      const isToday = dEl.value === rptDateKey(new Date());
+      document.getElementById('reportUserLabel').innerText = p[2] + '/' + p[1] + '/' + p[0] + (isToday ? ' (hôm nay)' : '') + ' · ' + (fOutlet || 'Tất cả outlet') + ' · ' + (filter || 'Tất cả nhân viên');
+      const my = ++rptSeq, box = document.getElementById('rptGroups');
+      document.getElementById('rptKpis').innerHTML = '';
+      box.innerHTML = '<div class="ll-empty">Đang tổng hợp báo cáo...</div>';
+      let cur = null, prevTotal = null;
+      const draw = () => { if (my === rptSeq && cur) renderReportAdmin(cur, prevTotal, p, isToday); };
+      callServer('getShiftReport', [start.toISOString(), end.toISOString(), filter, fOutlet], function(rep) {
+        if (my !== rptSeq) return;
+        reportFillFilters(rep.byUser.map(u => u.user), rep.outlets || []);
+        cur = rep; draw();
+      }, err => { if (my === rptSeq) box.innerHTML = '<div class="ll-empty text-danger">Lỗi: ' + esc(err.message) + '</div>'; });
+      callServer('getShiftReport', [prev.toISOString(), start.toISOString(), filter, fOutlet], function(rep) {
+        prevTotal = rep.total; draw();
+      }, function() { prevTotal = null; });
+    }
+    function renderReportAdmin(rep, prevTotal, p, isToday) {
+      const ev = rep.events, sums = { Sale: 0, Edit: 0, Cancel: 0 }, cnt = { Sale: 0, Edit: 0, Cancel: 0 };
+      ev.forEach(e => { if (sums[e.type] === undefined) return; sums[e.type] += e.amount; cnt[e.type]++; });
+      let delta = '';
+      if (prevTotal !== null && prevTotal !== undefined) {
+        const d = rep.total - prevTotal, pct = prevTotal ? Math.round(d / Math.abs(prevTotal) * 1000) / 10 : null;
+        delta = '<span class="' + (d >= 0 ? 'rpt-up' : 'rpt-down') + '">' + (d >= 0 ? '▲ +' : '▼ ') + fmtMoney(d) + (pct !== null ? ' (' + (pct > 0 ? '+' : '') + pct + '%)' : '') + '</span> so với ngày trước (' + fmtMoney(prevTotal) + ')';
+      }
+      const k = (cls, lb, v, sub, c) => '<div class="rpt-kpi ' + cls + '" style="--c:' + c + '"><div class="lb">' + lb + '</div><div class="v">' + v + '</div><div class="s">' + sub + '</div></div>';
+      document.getElementById('rptKpis').innerHTML =
+        k('main', 'Tổng tiền thu', fmtMoney(rep.total) + ' <small class="text-muted fs-6">VNĐ</small>', delta || '&nbsp;', '#22c55e') +
+        k('', 'Bán mới', fmtMoney(sums.Sale), cnt.Sale + ' đơn', '#3b82f6') +
+        k('', 'Sửa đơn', fmtMoney(sums.Edit), cnt.Edit + ' lần', '#f59e0b') +
+        k('', 'Hủy đơn', fmtMoney(sums.Cancel), cnt.Cancel + ' đơn', '#ef4444');
+
+      const typeInfo = { Sale: ['Bán mới', 'bg-success'], Edit: ['Sửa đơn', 'bg-warning text-dark'], Cancel: ['Hủy đơn', 'bg-danger'] };
+      const groups = {};
+      ev.forEach(e => { const o = e.orderOutlet || e.outlet || '-'; (groups[o] = groups[o] || []).push(e); });
+      const names = Object.keys(groups).sort((a, b) => groups[b].reduce((s, e) => s + e.amount, 0) - groups[a].reduce((s, e) => s + e.amount, 0));
+      if (!names.length) { document.getElementById('rptGroups').innerHTML = '<div class="ll-empty">Không có giao dịch nào trong ngày ' + p[2] + '/' + p[1] + '/' + p[0] + '.</div>'; return; }
+      const openAll = window.innerWidth >= 768 || names.length === 1;
+      const timeOf = e => fmtDateTime(e.time).split(' ').slice(0, 1)[0] === '' ? '' : fmtDateTime(e.time);
+      document.getElementById('rptGroups').innerHTML = names.map(o => {
+        const list = groups[o], tot = list.reduce((s, e) => s + e.amount, 0), c = { Sale: 0, Edit: 0, Cancel: 0 };
+        list.forEach(e => { if (c[e.type] !== undefined) c[e.type]++; });
+        const rows = list.map(e => {
+          const t = typeInfo[e.type] || [e.type, 'bg-secondary'];
+          let note = '';
+          if (e.type === 'Edit') note = fmtMoney(e.oldTotal) + ' → ' + fmtMoney(e.newTotal);
+          else if (e.type === 'Cancel') note = 'Hoàn lại đơn ' + fmtMoney(e.oldTotal);
+          if (e.type !== 'Sale' && e.owner && e.owner !== e.user) note += (note ? ' · ' : '') + 'đơn của ' + esc(e.owner);
+          const who = esc(e.user) + (e.outlet && e.orderOutlet && e.outlet !== e.orderOutlet ? ' (' + esc(e.outlet) + ')' : '');
+          return '<div class="rpt-row"><div class="l"><div><b>' + esc(e.orderCode) + '</b> <span class="badge ' + t[1] + '">' + t[0] + '</span></div>' +
+            '<div class="sub"><i class="fa-regular fa-clock"></i> ' + fmtDateTime(e.time) + ' · <i class="fa-solid fa-user"></i> ' + who + ' · ' + esc(e.customer || 'Khách lẻ') + '</div>' +
+            (note ? '<div class="sub">' + note + '</div>' : '') + '</div><div class="r ' + (e.amount < 0 ? 'text-danger' : 'text-success') + '">' + (e.amount > 0 ? '+' : '') + fmtMoney(e.amount) + '</div></div>';
+        }).join('');
+        return '<details class="rpt-grp"' + (openAll ? ' open' : '') + '><summary><i class="fa-solid fa-chevron-right car"></i><span class="nm"><i class="fa-solid fa-store text-primary me-1"></i>' + esc(o) + '</span>' +
+          '<span class="rpt-chip s">' + c.Sale + ' bán</span>' + (c.Edit ? '<span class="rpt-chip e">' + c.Edit + ' sửa</span>' : '') + (c.Cancel ? '<span class="rpt-chip c">' + c.Cancel + ' hủy</span>' : '') +
+          '<span class="tt ' + (tot < 0 ? 'text-danger' : 'text-success') + '">' + fmtMoney(tot) + ' VNĐ</span></summary>' + rows + '</details>';
+      }).join('') + '<div class="text-muted small mt-1">Giao dịch được xếp theo <b>outlet của đơn hàng</b>. Nếu Admin sửa/hủy hộ đơn của outlet khác, outlet của Admin hiện trong ngoặc cạnh tên người thực hiện.</div>';
+    }
+
     function loadReportData() {
       if (!session) return;
       const isAdmin = session.role === 'Admin';
+      document.getElementById('rptAdmin').style.display = isAdmin ? '' : 'none';
+      document.getElementById('rptStaffView').style.display = isAdmin ? 'none' : '';
+      document.getElementById('rptStaffTotal').style.display = isAdmin ? 'none' : '';
+      if (isAdmin) { loadReportAdmin(); return; }
       const filter = isAdmin ? document.getElementById('reportUserFilter').value : '';
       const fOutlet = isAdmin ? document.getElementById('reportOutletFilter').value : '';
       document.getElementById('reportUserLabel').innerText = isAdmin ? ((fOutlet || 'Tất cả outlet') + ' · ' + (filter || 'Tất cả nhân viên')) : session.user;
